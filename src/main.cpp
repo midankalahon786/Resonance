@@ -231,7 +231,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         ctx->trayData.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
         ctx->trayData.uCallbackMessage = WM_TRAYICON;
         ctx->trayData.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
-        wcscpy_s(ctx->trayData.szTip, L"Simple Audio Visualizer");
+        wcscpy_s(ctx->trayData.szTip, L"Resonance");
         Shell_NotifyIconW(NIM_ADD, &ctx->trayData);
 
         PopulateDeviceMenu(hwnd, ctx);
@@ -336,7 +336,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         {
             ctx->selectedDeviceId.clear();
             ctx->audio->Start(L"");
-            SetWindowTextW(hwnd, L"Simple Audio Visualizer - Default Device");
+            SetWindowTextW(hwnd, L"Resonance - Default Device");
             PopulateDeviceMenu(hwnd, ctx);
             return 0;
         }
@@ -345,7 +345,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             const auto &chosen = ctx->devices[cmdId - ID_DEVICE_BASE];
             ctx->selectedDeviceId = chosen.id;
             ctx->audio->Start(chosen.id);
-            SetWindowTextW(hwnd, (L"Simple Audio Visualizer - " + chosen.name).c_str());
+            SetWindowTextW(hwnd, (L"Resonance - " + chosen.name).c_str());
             PopulateDeviceMenu(hwnd, ctx);
             return 0;
         }
@@ -404,7 +404,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow)
 {
-    const wchar_t CLASS_NAME[] = L"SimpleVisualizerWindow";
+    const wchar_t CLASS_NAME[] = L"Resonance";
 
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(WNDCLASSEXW);
@@ -421,7 +421,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow)
     HWND hwnd = CreateWindowExW(
         0,
         CLASS_NAME,
-        L"Simple Audio Visualizer - Default Device",
+        L"Resonance - Default Device",
         WS_OVERLAPPEDWINDOW,
         CW_USEDEFAULT, CW_USEDEFAULT, 800, 450,
         nullptr, nullptr, hInstance,

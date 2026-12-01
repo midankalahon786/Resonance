@@ -6,6 +6,7 @@
 #include <vector>
 #include "Renderer.hpp"
 #include "Audio.hpp"
+#include "Config.hpp"
 #include "resource.h"
 
 constexpr UINT WM_TRAYICON = WM_APP + 1;
@@ -37,8 +38,8 @@ struct AppContext
     bool isClickThrough = false;
     RECT savedWindowRect{};
     NOTIFYICONDATAW trayData{};
+    AppConfig initialConfig{};
 };
-
 void UpdateModeMenu(HWND hwnd, AppContext *ctx)
 {
     if (!ctx || !ctx->modeMenu)
@@ -245,8 +246,25 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         wcscpy_s(ctx->trayData.szTip, L"Resonance");
         Shell_NotifyIconW(NIM_ADD, &ctx->trayData);
 
+        ctx->mode = ctx->initialConfig.mode;
+        ctx->selectedDeviceId = ctx->initialConfig.deviceId;
+        ctx->savedWindowRect = {
+            ctx->initialConfig.left,
+            ctx->initialConfig.top,
+            ctx->initialConfig.left + ctx->initialConfig.width,
+            ctx->initialConfig.top + ctx->initialConfig.height};
+
         PopulateDeviceMenu(hwnd, ctx);
         UpdateModeMenu(hwnd, ctx);
+        if (ctx->initialConfig.isOverlay)
+        {
+            ToggleOverlayMode(hwnd, ctx);
+        }
+        if (ctx->initialConfig.isClickThrough)
+        {
+            ToggleClickThrough(hwnd, ctx);
+        }
+
         SetTimer(hwnd, 1, 16, nullptr);
         return 0;
     }
@@ -403,6 +421,27 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     case WM_DESTROY:
         if (ctx)
         {
+            RECT rc{};
+            if (IsIconic(hwnd))
+            {
+                rc = ctx->savedWindowRect;
+            }
+            else
+            {
+                GetWindowRect(hwnd, &rc);
+            }
+
+            AppConfig cfg;
+            cfg.mode = ctx->mode;
+            cfg.isOverlay = ctx->isOverlay;
+            cfg.isClickThrough = ctx->isClickThrough;
+            cfg.left = rc.left;
+            cfg.top = rc.top;
+            cfg.width = rc.right - rc.left;
+            cfg.height = rc.bottom - rc.top;
+            cfg.deviceId = ctx->selectedDeviceId;
+            cfg.Save();
+
             Shell_NotifyIconW(NIM_DELETE, &ctx->trayData);
         }
         KillTimer(hwnd, 1);
@@ -428,16 +467,19 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow)
     wc.lpszClassName = CLASS_NAME;
     RegisterClassExW(&wc);
 
+    AppConfig cfg = AppConfig::Load();
+
     Renderer renderer;
     AudioCapture audio;
     AppContext context{&renderer, &audio};
+    context.initialConfig = cfg;
 
     HWND hwnd = CreateWindowExW(
         0,
         CLASS_NAME,
         L"Resonance - Default Device",
         WS_OVERLAPPEDWINDOW,
-        CW_USEDEFAULT, CW_USEDEFAULT, 800, 450,
+        cfg.left, cfg.top, cfg.width, cfg.height,
         nullptr, nullptr, hInstance,
         &context);
 
@@ -446,7 +488,29 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow)
         return -1;
     }
 
-    audio.Start();
+    std::wstring initialTitle = L"Resonance - Default Device";
+    if (!cfg.deviceId.empty())
+    {
+        bool found = false;
+        for (const auto &dev : AudioCapture::GetPlaybackDevices())
+        {
+            if (dev.id == cfg.deviceId)
+            {
+                found = true;
+                initialTitle = L"Resonance - " + dev.name;
+                break;
+            }
+        }
+        if (!found)
+        {
+            cfg.deviceId.clear();
+            context.initialConfig.deviceId.clear();
+            context.selectedDeviceId.clear();
+        }
+    }
+
+    SetWindowTextW(hwnd, initialTitle.c_str());
+    audio.Start(cfg.deviceId);
     ShowWindow(hwnd, nCmdShow);
 
     MSG msg{};

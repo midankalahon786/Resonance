@@ -6,6 +6,7 @@
 #include <vector>
 #include "Renderer.hpp"
 #include "Audio.hpp"
+#include "resource.h"
 
 constexpr UINT WM_TRAYICON = WM_APP + 1;
 constexpr UINT TRAY_ICON_ID = 1;
@@ -230,7 +231,17 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         ctx->trayData.uID = TRAY_ICON_ID;
         ctx->trayData.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
         ctx->trayData.uCallbackMessage = WM_TRAYICON;
-        ctx->trayData.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+
+        HINSTANCE hInst = GetModuleHandleW(nullptr);
+        int smW = GetSystemMetrics(SM_CXSMICON);
+        int smH = GetSystemMetrics(SM_CYSMICON);
+        ctx->trayData.hIcon = static_cast<HICON>(LoadImageW(
+            hInst, MAKEINTRESOURCEW(IDI_RESONANCE_ICON), IMAGE_ICON, smW, smH, LR_DEFAULTCOLOR));
+        if (!ctx->trayData.hIcon)
+        {
+            ctx->trayData.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+        }
+
         wcscpy_s(ctx->trayData.szTip, L"Resonance");
         Shell_NotifyIconW(NIM_ADD, &ctx->trayData);
 
@@ -410,6 +421,9 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow)
     wc.cbSize = sizeof(WNDCLASSEXW);
     wc.lpfnWndProc = WndProc;
     wc.hInstance = hInstance;
+    wc.hIcon = LoadIconW(hInstance, MAKEINTRESOURCEW(IDI_RESONANCE_ICON));
+    wc.hIconSm = static_cast<HICON>(LoadImageW(
+        hInstance, MAKEINTRESOURCEW(IDI_RESONANCE_ICON), IMAGE_ICON, 16, 16, LR_DEFAULTCOLOR));
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.lpszClassName = CLASS_NAME;
     RegisterClassExW(&wc);

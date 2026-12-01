@@ -10,6 +10,7 @@ add_executable(Resonance WIN32
     src/main.cpp
     src/Renderer.cpp
     src/Audio.cpp
+    src/Resonance.rc
 )
 target_compile_definitions(Resonance PRIVATE 
     UNICODE

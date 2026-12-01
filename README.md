@@ -11,12 +11,13 @@ A lightweight, zero-dependency Windows desktop audio visualizer built from scrat
   - **Oscilloscope Waveform:** Rising-edge zero-crossing stabilized time-domain waveform.
 - **Transparent Desktop Overlay & System Tray:** True per-pixel DWM alpha transparency, drag-to-reposition, click-through pass-through mode, and full system tray controls.
 
-## Controls
+### Visual Modes & Controls
 
-| Shortcut / Action | Behavior |
+| Key / Action | Behavior |
 | :--- | :--- |
-| `Space` | Cycle visual modes (Radial Ring → Spectrum Bars → Oscilloscope) |
-| `T` | Toggle borderless Transparent Desktop Overlay mode (`Esc` exits) |
-| `C` | Toggle Click-Through mode (mouse clicks pass through to windows below) |
-| **Click & Drag** | Reposition the visualizer anywhere on screen while in Overlay mode |
-| **System Tray Icon** | Switch audio playback devices, visual modes, or exit while borderless |
+| **`Space`** | Cycle visual modes (**Circular Radial Ring** → **NCS 3D Sphere** → **32-Band Spectrum Bars** → **Oscilloscope Waveform**) |
+| **`G`** | Cycle **NCS 3D Sphere** genre color presets (**Yellow-Green**, **Electric Cyan**, **Crimson Red**, **Royal Purple**) |
+| **`T`** | Toggle borderless **Transparent Desktop Overlay** mode (drag anywhere to move) |
+| **`C`** | Toggle **Click-Through** mode (passes mouse clicks to windows underneath) |
+| **`Esc`** | Exit overlay mode back to the standard framed window |
+| **Tray Icon** | Left- or right-click the **Resonance** icon in the system tray to switch audio devices, modes, or exit |

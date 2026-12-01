@@ -6,6 +6,7 @@
 
 struct AppConfig {
     VisualMode mode = VisualMode::CircularRadial;
+    NCSTheme ncsTheme = NCSTheme::YellowGreen;
     bool isOverlay = false;
     bool isClickThrough = false;
     int left = 160;

@@ -78,7 +78,7 @@ AppConfig AppConfig::Load()
             if (key == "mode")
             {
                 int m = std::stoi(val);
-                if (m >= 0 && m <= 2)
+                if (m >= 0 && m <= 3)
                     cfg.mode = static_cast<VisualMode>(m);
             }
             else if (key == "overlay")
@@ -108,6 +108,12 @@ AppConfig AppConfig::Load()
             else if (key == "deviceId")
             {
                 cfg.deviceId = Utf8ToWide(val);
+            }
+            else if (key == "ncsTheme")
+            {
+                int t = std::stoi(val);
+                if (t >= 0 && t <= 3)
+                    cfg.ncsTheme = static_cast<NCSTheme>(t);
             }
         }
         catch (...)
@@ -140,6 +146,7 @@ void AppConfig::Save() const
         return;
 
     file << "mode=" << static_cast<int>(mode) << "\n"
+         << "ncsTheme=" << static_cast<int>(ncsTheme) << "\n"
          << "overlay=" << (isOverlay ? 1 : 0) << "\n"
          << "clickThrough=" << (isClickThrough ? 1 : 0) << "\n"
          << "left=" << left << "\n"

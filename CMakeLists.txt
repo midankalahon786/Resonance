@@ -28,6 +28,10 @@ target_link_libraries(Resonance PRIVATE
     user32
     shell32
     d2d1
+    d3d11
+    dxgi
+    dcomp
+    dwrite
     dwmapi
     ole32
     uuid

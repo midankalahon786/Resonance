@@ -21,16 +21,23 @@ constexpr UINT ID_MODE_OSCILLOSCOPE = 2002;
 constexpr UINT ID_MODE_RADIAL = 2003;
 constexpr UINT ID_MODE_OVERLAY = 2004;
 constexpr UINT ID_MODE_CLICKTHROUGH = 2005;
+constexpr UINT ID_MODE_NCS = 2006;
+
+constexpr UINT ID_THEME_YELLOWGREEN = 2010;
+constexpr UINT ID_THEME_ELECTRICCYAN = 2011;
+constexpr UINT ID_THEME_CRIMSONRED = 2012;
+constexpr UINT ID_THEME_ROYALPURPLE = 2013;
+
 constexpr UINT ID_APP_EXIT = 2099;
 
-// Hold pointers to both subsystems so WndProc can access them
 struct AppContext
 {
     Renderer *renderer = nullptr;
     AudioCapture *audio = nullptr;
-    HMENU menuBar = nullptr;
     HMENU deviceMenu = nullptr;
     HMENU modeMenu = nullptr;
+    HMENU themeMenu = nullptr;
+    NCSTheme ncsTheme = NCSTheme::YellowGreen;
     std::vector<AudioDeviceInfo> devices;
     std::wstring selectedDeviceId;
     VisualMode mode = VisualMode::CircularRadial;
@@ -40,7 +47,8 @@ struct AppContext
     NOTIFYICONDATAW trayData{};
     AppConfig initialConfig{};
 };
-void UpdateModeMenu(HWND hwnd, AppContext *ctx)
+
+void UpdateModeMenu(HWND, AppContext *ctx)
 {
     if (!ctx || !ctx->modeMenu)
         return;
@@ -50,17 +58,28 @@ void UpdateModeMenu(HWND hwnd, AppContext *ctx)
                   MF_BYCOMMAND | (ctx->mode == VisualMode::Oscilloscope ? MF_CHECKED : MF_UNCHECKED));
     CheckMenuItem(ctx->modeMenu, ID_MODE_RADIAL,
                   MF_BYCOMMAND | (ctx->mode == VisualMode::CircularRadial ? MF_CHECKED : MF_UNCHECKED));
+    CheckMenuItem(ctx->modeMenu, ID_MODE_NCS,
+                  MF_BYCOMMAND | (ctx->mode == VisualMode::NCSCircle ? MF_CHECKED : MF_UNCHECKED));
     CheckMenuItem(ctx->modeMenu, ID_MODE_OVERLAY,
                   MF_BYCOMMAND | (ctx->isOverlay ? MF_CHECKED : MF_UNCHECKED));
     CheckMenuItem(ctx->modeMenu, ID_MODE_CLICKTHROUGH,
                   MF_BYCOMMAND | (ctx->isClickThrough ? MF_CHECKED : MF_UNCHECKED));
-    if (!ctx->isOverlay)
+
+    if (ctx->themeMenu)
     {
-        DrawMenuBar(hwnd);
+        CheckMenuItem(ctx->themeMenu, ID_THEME_YELLOWGREEN,
+                      MF_BYCOMMAND | (ctx->ncsTheme == NCSTheme::YellowGreen ? MF_CHECKED : MF_UNCHECKED));
+        CheckMenuItem(ctx->themeMenu, ID_THEME_ELECTRICCYAN,
+                      MF_BYCOMMAND | (ctx->ncsTheme == NCSTheme::ElectricCyan ? MF_CHECKED : MF_UNCHECKED));
+        CheckMenuItem(ctx->themeMenu, ID_THEME_CRIMSONRED,
+                      MF_BYCOMMAND | (ctx->ncsTheme == NCSTheme::CrimsonRed ? MF_CHECKED : MF_UNCHECKED));
+        CheckMenuItem(ctx->themeMenu, ID_THEME_ROYALPURPLE,
+                      MF_BYCOMMAND | (ctx->ncsTheme == NCSTheme::RoyalPurple ? MF_CHECKED : MF_UNCHECKED));
     }
 }
 
 void ToggleClickThrough(HWND hwnd, AppContext *ctx);
+void RenderFrame(HWND hwnd, AppContext *ctx);
 
 void ToggleOverlayMode(HWND hwnd, AppContext *ctx)
 {
@@ -69,16 +88,12 @@ void ToggleOverlayMode(HWND hwnd, AppContext *ctx)
 
     ctx->isOverlay = !ctx->isOverlay;
     ctx->renderer->SetTransparentMode(ctx->isOverlay);
+    ctx->renderer->SetHoveredTab(0);
 
     if (ctx->isOverlay)
     {
         GetWindowRect(hwnd, &ctx->savedWindowRect);
-
-        SetMenu(hwnd, nullptr);
         SetWindowLongPtrW(hwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
-
-        MARGINS margins = {-1, -1, -1, -1};
-        DwmExtendFrameIntoClientArea(hwnd, &margins);
 
         SetWindowPos(hwnd, HWND_TOPMOST,
                      ctx->savedWindowRect.left, ctx->savedWindowRect.top,
@@ -88,17 +103,12 @@ void ToggleOverlayMode(HWND hwnd, AppContext *ctx)
     }
     else
     {
-        // Ensure click-through is disabled if returning to a normal framed window
         if (ctx->isClickThrough)
         {
             ToggleClickThrough(hwnd, ctx);
         }
 
-        MARGINS margins = {0, 0, 0, 0};
-        DwmExtendFrameIntoClientArea(hwnd, &margins);
-
         SetWindowLongPtrW(hwnd, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
-        SetMenu(hwnd, ctx->menuBar);
 
         SetWindowPos(hwnd, HWND_NOTOPMOST,
                      ctx->savedWindowRect.left, ctx->savedWindowRect.top,
@@ -107,6 +117,7 @@ void ToggleOverlayMode(HWND hwnd, AppContext *ctx)
                      SWP_FRAMECHANGED | SWP_SHOWWINDOW);
     }
 
+    InvalidateRect(hwnd, nullptr, FALSE);
     UpdateModeMenu(hwnd, ctx);
 }
 
@@ -115,7 +126,6 @@ void ToggleClickThrough(HWND hwnd, AppContext *ctx)
     if (!ctx)
         return;
 
-    // Click-through requires borderless overlay mode so the window stays visible without a dead titlebar
     if (!ctx->isClickThrough && !ctx->isOverlay)
     {
         ToggleOverlayMode(hwnd, ctx);
@@ -126,22 +136,18 @@ void ToggleClickThrough(HWND hwnd, AppContext *ctx)
 
     if (ctx->isClickThrough)
     {
-        exStyle |= (WS_EX_LAYERED | WS_EX_TRANSPARENT);
+        exStyle |= WS_EX_TRANSPARENT;
     }
     else
     {
-        exStyle &= ~(WS_EX_LAYERED | WS_EX_TRANSPARENT);
+        exStyle &= ~WS_EX_TRANSPARENT;
     }
 
     SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle);
-    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
-                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
-
     UpdateModeMenu(hwnd, ctx);
 }
 
-// Rebuilds the "Audio Device" dropdown menu with all currently active devices
-void PopulateDeviceMenu(HWND hwnd, AppContext *ctx)
+void PopulateDeviceMenu(HWND, AppContext *ctx)
 {
     if (!ctx || !ctx->deviceMenu)
         return;
@@ -166,10 +172,6 @@ void PopulateDeviceMenu(HWND hwnd, AppContext *ctx)
 
     AppendMenuW(ctx->deviceMenu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(ctx->deviceMenu, MF_STRING, ID_DEVICE_REFRESH, L"Refresh Device List");
-    if (!ctx->isOverlay)
-    {
-        DrawMenuBar(hwnd);
-    }
 }
 
 void ShowTrayContextMenu(HWND hwnd, AppContext *ctx)
@@ -186,18 +188,38 @@ void ShowTrayContextMenu(HWND hwnd, AppContext *ctx)
     AppendMenuW(trayMenu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(trayMenu, MF_STRING, ID_APP_EXIT, L"Exit Visualizer");
 
-    // Required by Win32 so clicking outside the tray menu closes it cleanly
     SetForegroundWindow(hwnd);
     TrackPopupMenu(trayMenu, TPM_BOTTOMALIGN | TPM_LEFTALIGN, cursor.x, cursor.y, 0, hwnd, nullptr);
     PostMessageW(hwnd, WM_NULL, 0, 0);
 
-    // Detach submenus before destroying the temporary popup container so deviceMenu/modeMenu stay alive
     RemoveMenu(trayMenu, 0, MF_BYPOSITION);
     RemoveMenu(trayMenu, 0, MF_BYPOSITION);
     DestroyMenu(trayMenu);
 }
 
-// Windows sends all events for our window to this function
+void RenderFrame(HWND, AppContext *ctx)
+{
+    if (!ctx || !ctx->renderer || !ctx->audio)
+        return;
+
+    if (ctx->mode == VisualMode::SpectrumBars)
+    {
+        ctx->renderer->RenderSpectrum(ctx->audio->GetSpectrumBars());
+    }
+    else if (ctx->mode == VisualMode::Oscilloscope)
+    {
+        ctx->renderer->RenderWaveform(ctx->audio->GetWaveform());
+    }
+    else if (ctx->mode == VisualMode::CircularRadial)
+    {
+        ctx->renderer->RenderRadial(ctx->audio->GetSpectrumBars());
+    }
+    else
+    {
+        ctx->renderer->RenderNCS(ctx->audio->GetSpectrumBars());
+    }
+}
+
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
     auto *ctx = reinterpret_cast<AppContext *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
@@ -210,23 +232,25 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         ctx = reinterpret_cast<AppContext *>(createStruct->lpCreateParams);
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(ctx));
 
-        ctx->menuBar = CreateMenu();
-
         ctx->deviceMenu = CreatePopupMenu();
-        AppendMenuW(ctx->menuBar, MF_POPUP, reinterpret_cast<UINT_PTR>(ctx->deviceMenu), L"&Audio Device");
-
         ctx->modeMenu = CreatePopupMenu();
+
         AppendMenuW(ctx->modeMenu, MF_STRING, ID_MODE_SPECTRUM, L"Spectrum Bars\tSpace");
         AppendMenuW(ctx->modeMenu, MF_STRING, ID_MODE_OSCILLOSCOPE, L"Oscilloscope Waveform\tSpace");
         AppendMenuW(ctx->modeMenu, MF_STRING, ID_MODE_RADIAL, L"Circular Radial Ring\tSpace");
+        AppendMenuW(ctx->modeMenu, MF_STRING, ID_MODE_NCS, L"NCS Circle\tSpace");
+
+        ctx->themeMenu = CreatePopupMenu();
+        AppendMenuW(ctx->themeMenu, MF_STRING, ID_THEME_YELLOWGREEN, L"Yellow-Green (House)\tG");
+        AppendMenuW(ctx->themeMenu, MF_STRING, ID_THEME_ELECTRICCYAN, L"Electric Cyan (Melodic)\tG");
+        AppendMenuW(ctx->themeMenu, MF_STRING, ID_THEME_CRIMSONRED, L"Crimson Red (DnB)\tG");
+        AppendMenuW(ctx->themeMenu, MF_STRING, ID_THEME_ROYALPURPLE, L"Royal Purple (Dubstep)\tG");
+        AppendMenuW(ctx->modeMenu, MF_POPUP, reinterpret_cast<UINT_PTR>(ctx->themeMenu), L"NCS Sphere Theme");
+
         AppendMenuW(ctx->modeMenu, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(ctx->modeMenu, MF_STRING, ID_MODE_OVERLAY, L"Transparent Desktop Overlay\tT");
         AppendMenuW(ctx->modeMenu, MF_STRING, ID_MODE_CLICKTHROUGH, L"Click-Through Mode\tC");
-        AppendMenuW(ctx->menuBar, MF_POPUP, reinterpret_cast<UINT_PTR>(ctx->modeMenu), L"&Visual Mode");
 
-        SetMenu(hwnd, ctx->menuBar);
-
-        // Register System Tray icon
         ctx->trayData.cbSize = sizeof(NOTIFYICONDATAW);
         ctx->trayData.hWnd = hwnd;
         ctx->trayData.uID = TRAY_ICON_ID;
@@ -247,6 +271,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         Shell_NotifyIconW(NIM_ADD, &ctx->trayData);
 
         ctx->mode = ctx->initialConfig.mode;
+        ctx->ncsTheme = ctx->initialConfig.ncsTheme;
+        ctx->renderer->SetNCSTheme(ctx->ncsTheme);
         ctx->selectedDeviceId = ctx->initialConfig.deviceId;
         ctx->savedWindowRect = {
             ctx->initialConfig.left,
@@ -256,17 +282,69 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 
         PopulateDeviceMenu(hwnd, ctx);
         UpdateModeMenu(hwnd, ctx);
-        if (ctx->initialConfig.isOverlay)
-        {
-            ToggleOverlayMode(hwnd, ctx);
-        }
-        if (ctx->initialConfig.isClickThrough)
-        {
-            ToggleClickThrough(hwnd, ctx);
-        }
 
         SetTimer(hwnd, 1, 16, nullptr);
         return 0;
+    }
+
+    case WM_MOUSEMOVE:
+    {
+        if (ctx && ctx->renderer && !ctx->isOverlay)
+        {
+            int x = static_cast<short>(LOWORD(lParam));
+            int y = static_cast<short>(HIWORD(lParam));
+            int tab = 0;
+            if (y >= 0 && y < static_cast<int>(Renderer::TOP_BAR_HEIGHT))
+            {
+                if (x >= 8 && x <= 118)
+                    tab = 1;
+                else if (x >= 124 && x <= 228)
+                    tab = 2;
+            }
+            ctx->renderer->SetHoveredTab(tab);
+
+            TRACKMOUSEEVENT tme{sizeof(TRACKMOUSEEVENT), TME_LEAVE, hwnd, 0};
+            TrackMouseEvent(&tme);
+        }
+        break;
+    }
+
+    case WM_MOUSELEAVE:
+        if (ctx && ctx->renderer)
+            ctx->renderer->SetHoveredTab(0);
+        break;
+
+    case WM_LBUTTONDOWN:
+    {
+        if (ctx && !ctx->isOverlay)
+        {
+            int x = static_cast<short>(LOWORD(lParam));
+            int y = static_cast<short>(HIWORD(lParam));
+            if (y >= 0 && y < static_cast<int>(Renderer::TOP_BAR_HEIGHT))
+            {
+                HMENU targetMenu = nullptr;
+                POINT anchor{0, static_cast<LONG>(Renderer::TOP_BAR_HEIGHT)};
+                if (x >= 8 && x <= 118)
+                {
+                    targetMenu = ctx->deviceMenu;
+                    anchor.x = 8;
+                }
+                else if (x >= 124 && x <= 228)
+                {
+                    targetMenu = ctx->modeMenu;
+                    anchor.x = 124;
+                }
+
+                if (targetMenu)
+                {
+                    ClientToScreen(hwnd, &anchor);
+                    TrackPopupMenu(targetMenu, TPM_TOPALIGN | TPM_LEFTALIGN, anchor.x, anchor.y, 0, hwnd, nullptr);
+                    ctx->renderer->SetHoveredTab(0);
+                    return 0;
+                }
+            }
+        }
+        break;
     }
 
     case WM_TRAYICON:
@@ -290,12 +368,14 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             break;
         if (wParam == VK_SPACE)
         {
-            if (ctx->mode == VisualMode::SpectrumBars)
-                ctx->mode = VisualMode::Oscilloscope;
-            else if (ctx->mode == VisualMode::Oscilloscope)
-                ctx->mode = VisualMode::CircularRadial;
-            else
+            if (ctx->mode == VisualMode::CircularRadial)
+                ctx->mode = VisualMode::NCSCircle;
+            else if (ctx->mode == VisualMode::NCSCircle)
                 ctx->mode = VisualMode::SpectrumBars;
+            else if (ctx->mode == VisualMode::SpectrumBars)
+                ctx->mode = VisualMode::Oscilloscope;
+            else
+                ctx->mode = VisualMode::CircularRadial;
             UpdateModeMenu(hwnd, ctx);
             return 0;
         }
@@ -312,6 +392,14 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
         if (wParam == VK_ESCAPE && ctx->isOverlay)
         {
             ToggleOverlayMode(hwnd, ctx);
+            return 0;
+        }
+        if (wParam == 'G')
+        {
+            int next = (static_cast<int>(ctx->ncsTheme) + 1) % 4;
+            ctx->ncsTheme = static_cast<NCSTheme>(next);
+            ctx->renderer->SetNCSTheme(ctx->ncsTheme);
+            UpdateModeMenu(hwnd, ctx);
             return 0;
         }
         break;
@@ -345,6 +433,12 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             UpdateModeMenu(hwnd, ctx);
             return 0;
         }
+        if (cmdId == ID_MODE_NCS)
+        {
+            ctx->mode = VisualMode::NCSCircle;
+            UpdateModeMenu(hwnd, ctx);
+            return 0;
+        }
         if (cmdId == ID_MODE_OVERLAY)
         {
             ToggleOverlayMode(hwnd, ctx);
@@ -355,7 +449,6 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             ToggleClickThrough(hwnd, ctx);
             return 0;
         }
-
         if (cmdId == ID_DEVICE_REFRESH)
         {
             PopulateDeviceMenu(hwnd, ctx);
@@ -378,6 +471,13 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             PopulateDeviceMenu(hwnd, ctx);
             return 0;
         }
+        if (cmdId >= ID_THEME_YELLOWGREEN && cmdId <= ID_THEME_ROYALPURPLE)
+        {
+            ctx->ncsTheme = static_cast<NCSTheme>(cmdId - ID_THEME_YELLOWGREEN);
+            ctx->renderer->SetNCSTheme(ctx->ncsTheme);
+            UpdateModeMenu(hwnd, ctx);
+            return 0;
+        }
         break;
     }
 
@@ -392,21 +492,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
     {
         PAINTSTRUCT ps{};
         BeginPaint(hwnd, &ps);
-        if (ctx && ctx->renderer && ctx->audio)
-        {
-            if (ctx->mode == VisualMode::SpectrumBars)
-            {
-                ctx->renderer->RenderSpectrum(ctx->audio->GetSpectrumBars());
-            }
-            else if (ctx->mode == VisualMode::Oscilloscope)
-            {
-                ctx->renderer->RenderWaveform(ctx->audio->GetWaveform());
-            }
-            else
-            {
-                ctx->renderer->RenderRadial(ctx->audio->GetSpectrumBars());
-            }
-        }
+        RenderFrame(hwnd, ctx);
         EndPaint(hwnd, &ps);
         return 0;
     }
@@ -440,9 +526,14 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
             cfg.width = rc.right - rc.left;
             cfg.height = rc.bottom - rc.top;
             cfg.deviceId = ctx->selectedDeviceId;
+            cfg.ncsTheme = ctx->ncsTheme;
             cfg.Save();
 
             Shell_NotifyIconW(NIM_DELETE, &ctx->trayData);
+            if (ctx->deviceMenu)
+                DestroyMenu(ctx->deviceMenu);
+            if (ctx->modeMenu)
+                DestroyMenu(ctx->modeMenu);
         }
         KillTimer(hwnd, 1);
         PostQuitMessage(0);
@@ -475,7 +566,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow)
     context.initialConfig = cfg;
 
     HWND hwnd = CreateWindowExW(
-        0,
+        WS_EX_NOREDIRECTIONBITMAP,
         CLASS_NAME,
         L"Resonance - Default Device",
         WS_OVERLAPPEDWINDOW,
@@ -487,6 +578,8 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow)
     {
         return -1;
     }
+
+    renderer.SetNCSTheme(cfg.ncsTheme);
 
     std::wstring initialTitle = L"Resonance - Default Device";
     if (!cfg.deviceId.empty())
@@ -512,6 +605,15 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow)
     SetWindowTextW(hwnd, initialTitle.c_str());
     audio.Start(cfg.deviceId);
     ShowWindow(hwnd, nCmdShow);
+
+    if (cfg.isOverlay)
+    {
+        ToggleOverlayMode(hwnd, &context);
+    }
+    if (cfg.isClickThrough)
+    {
+        ToggleClickThrough(hwnd, &context);
+    }
 
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0))

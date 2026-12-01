@@ -2,7 +2,7 @@
 
 #include <filesystem>
 #include <string>
-#include "Renderer.hpp"
+#include "core/Types.hpp"
 
 struct AppConfig {
     VisualMode mode = VisualMode::CircularRadial;

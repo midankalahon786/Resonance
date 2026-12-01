@@ -1,7 +1,5 @@
 #include "Audio.hpp"
 
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <initguid.h>
 #include <mmdeviceapi.h>

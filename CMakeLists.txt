@@ -4,29 +4,27 @@ project(Resonance LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-
-add_executable(Resonance WIN32
+set(SOURCES
     src/main.cpp
-    src/Renderer.cpp
-    src/Audio.cpp
-    src/Config.cpp
+    src/core/Audio.cpp
+    src/core/Config.cpp
+    src/graphics/GraphicsDevice.cpp
+    src/graphics/TopBar.cpp
+    src/graphics/Renderer.cpp
+    src/visualizers/SpectrumVisualizer.cpp
+    src/visualizers/OscilloscopeVisualizer.cpp
+    src/visualizers/RadialVisualizer.cpp
+    src/visualizers/NcsSphereVisualizer.cpp
+    src/ui/AppWindow.cpp
+    src/ui/TrayAndMenu.cpp
     src/Resonance.rc
 )
-target_compile_definitions(Resonance PRIVATE 
-    UNICODE
-    _UNICODE
-)
 
-if(MSVC)
-    target_link_options(Resonance PRIVATE "/ENTRY:wWinMainCRTStartup")
-endif()
+add_executable(Resonance WIN32 ${SOURCES})
 
 target_include_directories(Resonance PRIVATE src)
 
-target_link_libraries(Resonance PRIVATE 
-    user32
-    shell32
+target_link_libraries(Resonance PRIVATE
     d2d1
     d3d11
     dxgi
@@ -35,4 +33,11 @@ target_link_libraries(Resonance PRIVATE
     dwmapi
     ole32
     uuid
+)
+
+target_compile_definitions(Resonance PRIVATE
+    NOMINMAX
+    WIN32_LEAN_AND_MEAN
+    UNICODE
+    _UNICODE
 )
